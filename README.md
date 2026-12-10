@@ -48,6 +48,7 @@ identified by that token and stores one document per `(user, os, kind)`.
 | `viewer_key_bindings` | `Viewer Key Bindings (<OS>).json` | array |
 | `command_titles` | `Command Titles (<OS>).json` | object |
 | `command_keywords` | `Command Keywords (<OS>).json` | object |
+| `favorites_layouts` | `Favorites Layouts (<OS>).json` | object |
 
 ### Document shape
 

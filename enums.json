@@ -31,6 +31,7 @@
         "values": [
             "command_keywords",
             "command_titles",
+            "favorites_layouts",
             "key_bindings",
             "viewer_key_bindings"
         ],
