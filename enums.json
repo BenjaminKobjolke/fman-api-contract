@@ -45,6 +45,6 @@
             "Windows"
         ],
         "direction": "client_to_api",
-        "description": "settings sync path segment {os}"
+        "description": "settings sync path segment {os}, AppErrorReport.platform, MetricEventBatch.platform"
     }
 }

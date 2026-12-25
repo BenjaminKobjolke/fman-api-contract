@@ -29,9 +29,27 @@ the API field where the enum appears:
   then remove it from clients.
 - Never rename a value. Treat a rename as adding a new value and removing the old one.
 - Add a shared enum here in the same change that introduces it.
+- An enum's `description` names every field that uses it. Using an existing enum for another
+  field therefore changes this contract too, even when its values stay the same.
 
 `fman-api` produces and exports these values from its enums. `fman` consumes them and must skip
 unknown values rather than failing the full response.
+
+## Operating system names
+
+`SyncedSettingsOs` is used by three fields:
+
+| Field | Request |
+| --- | --- |
+| Path segment `{os}` | `GET` and `PUT /api/v1/settings/{os}/{kind}` |
+| `AppErrorReport.platform` | `POST /api/v1/app-errors` |
+| `MetricEventBatch.platform` | `POST /api/v1/metrics/events` |
+
+Clients send exactly `Linux`, `Mac` or `Windows`.
+
+`POST /api/v1/app-errors` also accepts `linux`, `mac` and `windows`, only because already released
+fman++ versions send them, and stores the canonical name. These aliases are not enum values. New
+clients must not rely on them, and the other two fields do not accept them.
 
 ## Settings sync
 
