@@ -2,8 +2,8 @@
 
 This repository contains values shared by `fman-api` and the `fman` desktop application.
 `enums.json` is the machine-readable enum contract, and this README also documents the settings
-sync payload. The contract has no version field because each consumer pins it through its
-`contract/` Git submodule commit.
+sync and Describe changes payloads. The contract has no version field because each consumer pins
+it through its `contract/` Git submodule commit.
 
 ## Enum shape
 
@@ -128,3 +128,91 @@ There is no delete operation.
 
 `SyncedSettingsKind` and `SyncedSettingsOs` are `client_to_api` values: add a new kind or OS here
 and in `fman-api` before `fman` sends it.
+
+## Describe changes
+
+All three proposed routes require the fman account bearer token. `fman-api` passes each request
+to the AI service using the signed-in user's own AI account, with the AI service handling all
+request and result storage.
+
+### Start a request
+
+`POST /api/v1/describe-changes` accepts this body:
+
+```json
+{
+  "message": "prefix all files with the current date",
+  "current_time": "2026-12-26 14:03:11",
+  "folder_name": "trip",
+  "other_folder_name": "backup",
+  "items": [
+    {"name": "a.jpg", "is_directory": false, "size_bytes": 1234, "modified_at": "2026-01-15 14:30:22"}
+  ]
+}
+```
+
+- `message` contains what the user typed and must be 3 to 5000 bytes of UTF-8.
+- `current_time` is the client's local time in `YYYY-MM-DD HH:MM:SS` format. The AI uses it to
+  interpret "today".
+- `folder_name` is the folder's name alone, up to 255 characters.
+- `other_folder_name` is the other pane's folder name, or `null` when that pane is not a local
+  folder.
+- `items` contains 1 to 100 entries. The upper bound is configurable on the server. Each entry
+  has these fields:
+  - `name` is a file or folder name of up to 255 characters without `/` or `\`.
+  - `is_directory` is a boolean.
+  - `size_bytes` is a non-negative integer or `null`.
+  - `modified_at` is in `YYYY-MM-DD HH:MM:SS` format or is `null`.
+
+The API returns `202` with `{"id": 789}`.
+
+### Refine a request
+
+`POST /api/v1/describe-changes/{id}/messages` accepts `{"message": "use underscores instead"}`.
+The same message length rule applies. The API returns `202` with `{"id": 789}`. The AI sees the
+earlier answer for this request. The original file list is sent only when the request starts.
+
+### Read the result
+
+`GET /api/v1/describe-changes/{id}` returns `202` with `{"id": 789}` while the AI is working.
+The client asks again after a short wait. When the answer is ready, the API returns `200` with
+a body like this:
+
+```json
+{
+  "id": 789,
+  "message": null,
+  "operations": [
+    {"type": "rename", "from": "a.jpg", "to": "2026-12-26_a.jpg", "other_pane": false}
+  ]
+}
+```
+
+- `operations[].type` is a `ChangeOperationType` value (`copy`, `delete`, `move` or `rename`).
+- `from` is the name of one item sent in the request.
+- `to` is a file name for `rename`, a relative path with `/` between its parts for `move` and
+  `copy`, and `null` for `delete`.
+- `other_pane` is `true` when a `move` or `copy` targets the other pane's folder. In every other
+  case it is `false`.
+- `message` is `null` when the AI produces operations. If the AI could not produce operations,
+  `message` contains the AI's own text and `operations` is empty.
+
+The API checks only the shape of the AI's answer. The client checks every operation against its
+folders before showing or applying it and skips any operation with an unknown `type`.
+
+### Errors
+
+Errors use the existing `{"error": true, "message": "...", "details": {...}}` form. Only `422`
+includes `details`.
+
+- `401` when the bearer token is missing or invalid, or the AI service rejects the user's stored
+  AI account token. The user signs in again.
+- `404` when the request ID is unknown or belongs to another user.
+- `422` when validation fails.
+- `429` when too many requests come from the same address or the user reaches their daily AI limit.
+- `502` when the AI service fails.
+
+### Change order
+
+`ChangeOperationType` is an `api_to_client` enum. Add new operation types here and release an
+`fman` version that recognizes them before `fman-api` returns them.

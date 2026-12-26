@@ -8,6 +8,16 @@
         "direction": "client_to_api",
         "description": "AppErrorReport.kind"
     },
+    "ChangeOperationType": {
+        "values": [
+            "copy",
+            "delete",
+            "move",
+            "rename"
+        ],
+        "direction": "api_to_client",
+        "description": "DescribedChanges.operations[].type"
+    },
     "PluginOs": {
         "values": [
             "Linux",
